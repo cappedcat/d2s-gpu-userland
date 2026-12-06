@@ -1,0 +1,61 @@
+name: metal
+# Open-source Metal-on-Vulkan userland for iOS (Rust bridge, Mesa 26 PanVK, bundle) from the public Scion-Project/scion-kernel tree.
+# No Apple OS images or firmware are used or uploaded; only Xcode's iPhoneOS SDK on the runner.
+on:
+  workflow_dispatch:
+    inputs:
+      scion_ref:
+        description: 'scion-kernel commit'
+        default: '8accc9ca1095c0b8cae5fc41e2b40e08a94bf51a'
+jobs:
+  metal-bundle:
+    runs-on: macos-15
+    timeout-minutes: 355
+    env:
+      IOS27_BUILD: '24B156'
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: Select Xcode 16.4
+        run: |
+          sudo xcode-select -s "$DEVELOPER_DIR"
+          ls "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs"
+      - name: Fetch scion-kernel at the pinned commit
+        run: |
+          git init scion && cd scion
+          git remote add origin https://github.com/Scion-Project/scion-kernel
+          git fetch --depth 1 origin "${{ inputs.scion_ref }}"
+          git checkout --quiet FETCH_HEAD
+      - name: Tools
+        run: brew install llvm bison flex ninja cmake pkg-config meson
+      - name: Rust, bridge, host tools
+        working-directory: scion
+        run: |
+          export W=$PWD/build/metal27; mkdir -p "$W"
+          df -h /
+          sh tools/ios27/metal/rust.sh
+          sh tools/ios27/metal/bridge.sh
+          tools/ios27/metal/build-host.sh
+      - name: PanVK (Mesa 26) and the StarbiteMetal bundle
+        working-directory: scion
+        run: |
+          export W=$PWD/build/metal27
+          [ -x "$W/venv/bin/meson" ] || { python3 -m venv "$W/venv" && "$W/venv/bin/pip" -q install meson mako pyyaml packaging; }
+          tools/ios27/metal/mk-panvk27.sh
+          sh tools/ios27/metal/mk-bundle27.sh
+          df -h /
+          mkdir -p ../out && cp -R "$W/stage/StarbiteMetal.bundle" ../out/
+          find ../out -type f | head -30
+      - name: Small libraries
+        working-directory: scion
+        run: |
+          mkdir -p ../out-small
+          tools/ios27/s9/build-small-libs.sh "$PWD/../out-small" || echo "small libs step failed (non-fatal)"
+          find ../out-small -type f | head
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metal-bundle
+          path: |
+            out/
+            out-small/
+            scion/build/metal27/*.log
