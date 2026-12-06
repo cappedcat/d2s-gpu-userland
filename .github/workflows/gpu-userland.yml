@@ -28,6 +28,12 @@ jobs:
           git checkout --quiet FETCH_HEAD
       - name: Tools
         run: brew install bison flex ninja cmake pkg-config
+      - name: Patch the stamp line (cat on a directory)
+        working-directory: scion
+        run: |
+          grep -n 'starbite-drm/\*' tools/ios27/mesa-ios/mk-mesa-ios.sh
+          sed -i '' 's#"\$HERE"/starbite-drm/\*#$(find "$HERE/starbite-drm" -maxdepth 1 -type f | sort)#' tools/ios27/mesa-ios/mk-mesa-ios.sh
+          grep -n 'starbite-drm' tools/ios27/mesa-ios/mk-mesa-ios.sh | head -4
       - name: Mesa 25.0.7 + Panfrost for iOS
         working-directory: scion
         run: |
