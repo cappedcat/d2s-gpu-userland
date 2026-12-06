@@ -27,6 +27,11 @@ jobs:
           git checkout --quiet FETCH_HEAD
       - name: Tools
         run: brew install llvm bison flex ninja cmake pkg-config meson
+      - name: Make the host-tools build talk
+        working-directory: scion
+        run: |
+          sed -i '' 's# >/dev/null##g' tools/ios27/metal/build-host.sh
+          brew list --versions llvm; /opt/homebrew/opt/llvm/bin/llvm-config --version
       - name: Rust, bridge, host tools
         working-directory: scion
         run: |
