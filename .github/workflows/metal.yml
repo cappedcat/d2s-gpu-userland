@@ -32,6 +32,14 @@ jobs:
         run: |
           sed -i '' 's# >/dev/null##g' tools/ios27/metal/build-host.sh
           brew list --versions llvm; /opt/homebrew/opt/llvm/bin/llvm-config --version
+      - name: SPIRV-Headers at the revision the translator was built against
+        working-directory: scion
+        run: |
+          W=$PWD/build/metal27; mkdir -p "$W/src" && cd "$W/src"
+          git init SPIRV-Headers && cd SPIRV-Headers
+          git remote add origin https://github.com/KhronosGroup/SPIRV-Headers
+          git fetch --depth 1 origin cb42dec3830d3ac67fa449ecdc0c0f73d5e74498
+          git checkout --quiet FETCH_HEAD && git log -1 --format=%h
       - name: Rust, bridge, host tools
         working-directory: scion
         run: |
