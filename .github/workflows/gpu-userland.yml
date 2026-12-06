@@ -1,0 +1,47 @@
+name: gpu-userland
+# Builds only open-source code on GitHub's macOS runners (Xcode's iPhoneOS SDK):
+# Mesa 25.0.7 + Panfrost (Mali) for iOS and the GL compositor library, from the public Scion-Project/scion-kernel tree.
+# Nothing of Apple's firmware or OS images is used or uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      scion_ref:
+        description: 'scion-kernel commit'
+        default: '8accc9ca1095c0b8cae5fc41e2b40e08a94bf51a'
+jobs:
+  gl-compositor:
+    runs-on: macos-15
+    timeout-minutes: 340
+    env:
+      IOS27_BUILD: '24B156'
+    steps:
+      - name: Select Xcode 16.4
+        run: |
+          ls /Applications | grep -i xcode
+          sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Fetch scion-kernel at the pinned commit
+        run: |
+          git init scion && cd scion
+          git remote add origin https://github.com/Scion-Project/scion-kernel
+          git fetch --depth 1 origin "${{ inputs.scion_ref }}"
+          git checkout --quiet FETCH_HEAD
+      - name: Tools
+        run: brew install bison flex ninja cmake pkg-config
+      - name: Mesa 25.0.7 + Panfrost for iOS
+        working-directory: scion
+        run: |
+          df -h /
+          tools/ios27/mesa-ios/mk-mesa-ios.sh
+          df -h /
+      - name: sbca, libsbgl, libOSMesa
+        working-directory: scion
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
+          MESA=$PWD/build/mesa-ios/mesa-25.0.7 OSMESA=$PWD/build/mesa-ios/build-pan/src/gallium/targets/osmesa/libOSMesa.8.dylib \
+            tools/ios27/ca-gpu/build-sbca27.sh
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gl-compositor
+          path: scion/out/
