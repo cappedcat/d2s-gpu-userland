@@ -22,6 +22,7 @@ jobs:
         run: |
           sudo xcode-select -s "$DEVELOPER_DIR"
           ls "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs"
+      - uses: actions/checkout@v4
       - name: Fetch scion-kernel at the pinned commit
         run: |
           git init scion && cd scion
@@ -43,6 +44,10 @@ jobs:
           git remote add origin https://github.com/KhronosGroup/SPIRV-Headers
           git fetch --depth 1 origin cb42dec3830d3ac67fa449ecdc0c0f73d5e74498
           git checkout --quiet FETCH_HEAD && git log -1 --format=%h
+      - name: Our metal2vulkan patches (patches/m2v) after Starbite's
+        run: |
+          cp patches/m2v/*.patch scion/tools/ios27/metal2/bridge/patches/
+          ls scion/tools/ios27/metal2/bridge/patches/
       - name: Rust, bridge, host tools
         working-directory: scion
         run: |
